@@ -1,12 +1,11 @@
 #include "HomeScreen.hpp"
 
-#include <QVBoxLayout>
-#include <QPushButton>
 #include <QLabel>
+#include <QPushButton>
+#include <QVBoxLayout>
 
 
-HomeScreen::HomeScreen(OmniInspector* parent)
-    : QWidget(parent)
+HomeScreen::HomeScreen(OmniInspector* appParent)
 {
     auto layout = new QVBoxLayout(this);
     layout->setAlignment(Qt::AlignCenter);
@@ -17,6 +16,6 @@ HomeScreen::HomeScreen(OmniInspector* parent)
     layout->addWidget(openHint);
 
     auto openBtn = new QPushButton(tr("Open..."));
-    connect(openBtn, &QPushButton::clicked, parent, &OmniInspector::open_file);
+    connect(openBtn, &QPushButton::clicked, appParent, &OmniInspector::open_file);
     layout->addWidget(openBtn);
 }

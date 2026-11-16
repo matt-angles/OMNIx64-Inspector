@@ -8,5 +8,5 @@
 class HomeScreen : public QWidget {
     Q_OBJECT
 public:
-    explicit HomeScreen(OmniInspector* parent);
+    explicit HomeScreen(OmniInspector* appParent);
 };

@@ -1,9 +1,13 @@
 #include "OmniInspector.hpp"
 #include "gui/HomeScreen.hpp"
+#include "gui/CoffInspector.hpp"
 
 #include <QApplication>
-#include <QScreen>
+#include <QFileDialog>
 #include <QMenuBar>
+#include <QMessageBox>
+#include <QScreen>
+#include <QStandardPaths>
 
 
 OmniInspector::OmniInspector(QWidget* parent, Qt::WindowFlags flags)
@@ -27,19 +31,25 @@ OmniInspector::OmniInspector(QWidget* parent, Qt::WindowFlags flags)
     connect(fileSettingsAct, &QAction::triggered, this, &OmniInspector::show_settings);
     connect(infoAppAct, &QAction::triggered, this, &OmniInspector::info_app);
     connect(infoQtAct, &QAction::triggered, this, &OmniInspector::info_qt);
-    fileCloseAct->setEnabled(false);
+    menuCloseAct = fileCloseAct;
+    menuCloseAct->setEnabled(false);
 
-    auto homeScreen = new HomeScreen(this);
+    homeScreen = new HomeScreen(this);
     setCentralWidget(homeScreen);
 }
 
 void OmniInspector::open_file()
 {
-    //TODO
+    QString filename = QFileDialog::getOpenFileName(this, tr("Open file"),
+                                                    QStandardPaths::standardLocations(QStandardPaths::HomeLocation).first(),
+                                                    "All supported files (*.o *.obj);;Any files (*)");
+    if (filename.isEmpty()) return;
+    load_file(std::filesystem::path(filename.toStdU16String()));
 }
 void OmniInspector::close_file()
 {
-    //TODO
+    file.close();
+    setCentralWidget(homeScreen);
 }
 void OmniInspector::show_settings()
 {
@@ -47,11 +57,51 @@ void OmniInspector::show_settings()
 }
 void OmniInspector::info_app()
 {
-    //TODO
+    const auto aboutText = tr("File inspector for common x64 binary formats.\n\n"
+        "By matt-angles");
+    QMessageBox::about(this, tr("OMNIx64 Inspector"), aboutText);
 }
 void OmniInspector::info_qt()
 {
-    //TODO
+    QMessageBox::aboutQt(this, tr("About Qt"));
+}
+
+OmniInspector::FileType OmniInspector::identify_file(std::ifstream& f)
+{
+    constexpr size_t SIGSIZE = 2;
+    constexpr unsigned char COFF_SIG[SIGSIZE] = {0x64,0x86};
+
+    char fSig[SIGSIZE];
+    f.read(fSig, SIGSIZE);
+    f.seekg(0);
+    if (memcmp(fSig, COFF_SIG, SIGSIZE) == 0)
+        return COFF_FILE;
+    return UNSUPPORTED_FILE;
+}
+
+void OmniInspector::load_file(const std::filesystem::path& filename)
+{
+    if (file.is_open()) close_file();
+
+    file = std::ifstream(filename, std::ios::binary);
+    if (!file.is_open())
+    {
+        QMessageBox::warning(this, tr("I/O Error"), tr("Failed to open file"));
+        return;
+    }
+
+    switch (identify_file(file))
+    {
+        case COFF_FILE: {
+            takeCentralWidget();    // take ownership of homeScreen to prevent its deletion
+            setCentralWidget(new CoffInspector(file));
+            menuCloseAct->setEnabled(true);
+            break;
+        }
+        default: {
+            QMessageBox::warning(this, tr("Format Error"), tr("Unsupported file format"));
+        }
+    }
 }
 
 
